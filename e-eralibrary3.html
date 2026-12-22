@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HASIL ERA FILING - E-LIBRARY (Ujian)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+body{font-family:system-ui;margin:0;background:#f2f2f2}
+header{background:#0b3d91;color:#fff;padding:14px} .hidden{display:none!important}
+.card{background:#fff;margin:10px;padding:12px;border-radius:10px}
+input,select,button{padding:9px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #ccc}
+button{cursor:pointer;background:#0b3d91;color:#fff;border:0} button.sm{width:auto;padding:6px 10px}
+button.red{background:#c00} button.orange{background:#e67e22} button.blue{background:#0b3d91}
+.doc{background:#f9f9f9;border:1px solid #ddd;border-radius:8px;padding:10px;margin:8px 0}
+.tag{padding:2px 8px;border-radius:20px;font-size:12px;color:#fff;background:#666}
+.tag.lv1{background:#c00} .tag.lv2{background:#e67e22} .tag.lv3{background:#0a0}
+#pdfView{position:fixed;inset:0;background:#111;z-index:99;overflow:auto;display:none}
+#pdfTitle{color:#fff;padding:12px;text-align:center}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 14px;border-radius:8px;display:none;z-index:200;max-width:90%}
+.on{color:green;font-weight:bold}
+.bar{height:10px;background:#ddd;border-radius:10px;overflow:hidden} .bar div{height:100%;background:#0a0}
+</style></head><body>
+<header><b>HASIL ERA FILING - HASIL ERA HOLDING SDN BHD</b><div id="whoami"></div></header>
+
+<div id="loginPage" class="card">
+<h3>Login E-Library</h3>
+<select id="loginUser" onchange="modeLogin()"><option value="BOS">BOS - TADAD BIN TASIR</option><option value="SITI">SITI - Halimah</option><option value="ALI">ALI - Syafiq</option></select>
+<div id="modeTxt"></div>
+<input id="loginPass" type="password" placeholder="Password" oninput="semakPass()">
+<label><input type="checkbox" id="showPass" onchange="tunjukPass()" style="width:auto"> Tunjuk password</label>
+<div id="s1"></div><div id="s2"></div><div id="s3"></div><div id="s4"></div><div id="s5"></div>
+<button id="btnLogin" onclick="doLogin()">Login →</button>
+<div style="margin-top:12px;padding:10px;border-radius:8px;background:#fff7df;color:#664b00;font-size:13px;line-height:1.45"><b>NOTA MOD UJIAN:</b> Akaun, kata laluan, rekod dan fail disimpan pada pelayar/peranti ini sahaja. Status Google Drive dan Netlify ialah tanda rekod manual — belum memuat naik fail ke cloud. Jangan simpan dokumen sulit sebenar sehingga sistem pelayan, kawalan akses dan sandaran disediakan.</div>
+</div>
+
+<div id="app" class="hidden">
+<div id="statBox" class="card">
+<b>Statistik</b><div>HP: <span id="statHP">0</span> | Drive: <span id="statDrive">0</span> | Netlify: <span id="statNetlify">0</span></div>
+<div id="txtDrive"></div><div class="bar"><div id="barDrive"></div></div>
+<div id="txtNetlify"></div><div class="bar"><div id="barNetlify"></div></div>
+<div id="amaranSync"></div><div id="luputBox"></div>
+</div>
+
+<div id="scanBox" class="card"><b>Imbas Fail</b><br>
+<input type="file" multiple onchange="imbas(this)">
+<label><input type="checkbox" id="simpanSalinan" checked style="width:auto"> Simpan salinan dalam aplikasi</label>
+<div id="imbasHasil"></div><div id="tagAlert"></div><div id="queueList"></div></div>
+
+<div id="uploadBox" class="card"><b>Tambah / Ubah Dokumen</b>
+<div id="pendInfo"></div>
+<input id="namaDoc" placeholder="Nama Dokumen">
+<select id="sykDoc"></select><select id="katDoc"></select>
+<select id="levelDoc"></select><select id="versiSimpan"></select>
+<input id="tahunDoc" placeholder="Tahun cth 2026">
+<input id="luputDoc" type="date"><input id="linkDoc" placeholder="https:// link jika ada">
+<button onclick="tambahDoc()">Simpan Dokumen</button>
+<button onclick="batalEdit()" style="background:#666">Batal Edit</button>
+<div id="hasil"></div></div>
+
+<div id="kategoriBox" class="card"><b>Kategori</b><div id="listKategori"></div>
+<input id="kategoriBaru" placeholder="Kategori baru"><button onclick="tambahKategori()">+ Tambah</button>
+<div id="katInfo"></div>
+<input id="sykBaru" placeholder="Syarikat baru"><button onclick="tambahSyk()">+ Tambah Syarikat</button>
+</div>
+
+<div class="card">
+<input id="cari" placeholder="Cari dokumen..." oninput="render()">
+<select id="filterKat" onchange="render()"></select><select id="filterSyk" onchange="render()"></select><select id="filterLevel" onchange="render()"></select>
+<button onclick="logout()" style="background:#666">Logout</button>
+</div>
+<div class="card"><div id="list"></div></div>
+</div>
+
+<div id="pdfView"><div style="display:flex;justify-content:space-between;align-items:center;padding:8px"><b id="pdfTitle" style="color:#fff"></b><button onclick="tutupPdf()" style="width:auto;background:#c00">Tutup ✕</button></div><div id="pdfPages"></div></div>
+<div id="toast"></div>
+<input type="file" id="fPdf" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif" style="display:none" onchange="paparPdf(this)">
+
+<script>
+var USERS={BOS:{nama:"TADAD BIN TASIR",level:1},SITI:{nama:"Halimah",level:2},ALI:{nama:"Syafiq",level:3}};
+var cur=null,PREFIX="hefiling_";
+var kategoriList=["01 - SSM & Lesen","02 - Kewangan","03 - HR & Staff","04 - Supplier & Kontrak","05 - Aset & Kedai","06 - LHDN & Cukai"];
+var docs=[
+ {id:1,nama:"SSM Hasil Era Holding",kat:kategoriList[0],tahun:"2026",luput:"2027-12-31",level:3,hp:true,drive:true,netlify:true,link:""},
+ {id:2,nama:"Invois INV-001 TADAD BIN TASIR",kat:kategoriList[1],tahun:"2026",luput:"",level:2,hp:true,drive:true,netlify:false,link:""},
+ {id:3,nama:"Gaji Staff Dis 2026 - SULIT",kat:kategoriList[2],tahun:"2026",luput:"",level:1,hp:true,drive:false,netlify:false,link:""},
+ {id:4,nama:"Kontrak Sewa Kedai Putatan",kat:kategoriList[4],tahun:"2026",luput:"2027-01-31",level:2,hp:true,drive:false,netlify:false,link:""},
+ {id:5,nama:"SOP Buka Kedai",kat:kategoriList[0],tahun:"2026",luput:"",level:3,hp:true,drive:true,netlify:false,link:""},
+ {id:6,nama:"Resit Beli Laptop AST-005",kat:kategoriList[4],tahun:"2026",luput:"",level:2,hp:true,drive:true,netlify:false,link:""}
+];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function store(k,v){try{localStorage.setItem(PREFIX+k,JSON.stringify(v))}catch(e){}}
+function load(k){try{var v=localStorage.getItem(PREFIX+k);return v?JSON.parse(v):null}catch(e){return null}}
+function simpanData(){store("docs",docs);store("kat",kategoriList)}
+(function(){var d=load("docs"),k=load("kat");if(d)docs=d;if(k)kategoriList=k})();
+async function hash(t){var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("hasilera:"+t));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")}
+function adaPass(u){return !!load("pw_"+u)}
+function modeLogin(){var u=$("loginUser").value;$("modeTxt").textContent=adaPass(u)?"Masukkan password anda.":"Kali pertama: cipta password baru untuk akaun ini.";$("btnLogin").textContent=adaPass(u)?"Login →":"Cipta Password & Login →";$("loginPass").value="";semakPass()}
+function tunjukPass(){$("loginPass").type=$("showPass").checked?"text":"password"}
+function syaratOk(p){return[p.length>=8,/[A-Z]/.test(p),/[a-z]/.test(p),/[0-9]/.test(p),/[^A-Za-z0-9]/.test(p)]}
+function semakPass(){var r=syaratOk($("loginPass").value);var t=["Sekurang-kurangnya 8 aksara","Ada huruf besar (A-Z)","Ada huruf kecil (a-z)","Ada nombor (0-9)","Ada simbol (!@#$...)"];r.forEach(function(ok,i){var e=$("s"+(i+1));e.className=ok?"on":"";e.textContent=(ok?"✅ ":"⬜ ")+t[i]})}
+async function doLogin(){var k=$("loginUser").value;var p=$("loginPass").value;if(!p)return alert("Isi password");if(!adaPass(k)){if(!syaratOk(p).every(Boolean))return alert("Password belum cukup kuat. Penuhi semua syarat bertanda ✅.");store("pw_"+k,await hash(p))}else if(load("pw_"+k)!==await hash(p)){return alert("Password salah")}cur=USERS[k];cur.key=k;$("loginPass").value="";$("showPass").checked=false;tunjukPass();$("loginPage").classList.add("hidden");$("app").classList.remove("hidden");$("whoami").textContent="Login: "+cur.nama+" - Level "+cur.level;$("uploadBox").style.display=cur.level===3?"none":"block";$("scanBox").style.display=cur.level===3?"none":"block";$("kategoriBox").style.display=cur.level===1?"block":"none";$("statBox").style.display=cur.level===3?"none":"block";siapPilihan();renderKategori();render()}
+function logout(){cur=null;$("app").classList.add("hidden");$("loginPage").classList.remove("hidden");modeLogin()}
+function bolehBuka(l){return cur.level===1?true:cur.level===2?l>=2:l===3}
+function siapPilihan(){var lv=[["3","Level 3 - General"],["2","Level 2 - Pengurus"],["1","Level 1 - BOS Saja"]].filter(function(x){return +x[0]>=cur.level});$("levelDoc").innerHTML=lv.map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>'}).join("");$("versiSimpan").innerHTML='<option value="HP">💾 HP Bos</option><option value="DRIVE">☁️ Google Drive</option><option value="NETLIFY">🌐 Netlify - L3 Saja</option>';$("filterLevel").innerHTML='<option value="">Semua Level Saya</option>'+[1,2,3].filter(function(l){return bolehBuka(l)}).map(function(l){return '<option value="'+l+'">Level '+l+'</option>'}).join("")}
+function renderKategori(){renderSyk();var opt=kategoriList.map(function(k){return "<option>"+esc(k)+"</option>"}).join("");$("katDoc").innerHTML=opt;$("filterKat").innerHTML='<option value="">Semua Kategori</option>'+opt;$("listKategori").innerHTML=kategoriList.map(function(k,i){return '<span class="tag lv3" style="cursor:pointer" onclick="ubahKat('+i+')">'+esc(k)+" ✏️</span> "}).join("")}
+function tambahKategori(){var v=$("kategoriBaru").value.trim();if(!v)return alert("Isi nama kategori");if(katEdit!==null){var lama=kategoriList[katEdit];if(kategoriList.indexOf(v)>=0&&v!==lama)return alert("Dah ada");docs.forEach(function(d){if(d.kat===lama)d.kat=v});kategoriList[katEdit]=v;katEdit=null;simpanData();renderKategori();render();$("kategoriBaru").value="";$("katInfo").textContent="✅ Nama kategori dikemas kini.";return}if(kategoriList.indexOf(v)>=0)return alert("Dah ada");kategoriList.push(v);simpanData();renderKategori();$("kategoriBaru").value=""}
+function selamatLink(u){return /^https:\/\//i.test(u)}
+function hariLagi(t){var a=new Date();a.setHours(0,0,0,0);return Math.round((new Date(t+"T00:00:00")-a)/864e5)}
+function kiraStatistik(){var hp=docs.filter(function(d){return d.hp}).length;var dr=docs.filter(function(d){return d.drive}).length;var nt=docs.filter(function(d){return d.netlify}).length;var pD=docs.filter(function(d){return d.level!==1});var pN=docs.filter(function(d){return d.level===3});var a=pD.length?Math.round(dr/pD.length*100):100;var b=pN.length?Math.round(nt/pN.length*100):100;$("statHP").textContent=hp;$("statDrive").textContent=dr;$("statNetlify").textContent=nt;$("txtDrive").textContent=dr+" / "+pD.length+" fail - "+a+"%";$("txtNetlify").textContent=nt+" / "+pN.length+" fail L3 - "+b+"%";$("barDrive").style.width=a+"%";$("barNetlify").style.width=b+"%";var bd=docs.filter(function(d){return bolehBuka(d.level)&&d.level!==1&&!d.drive});var bn=docs.filter(function(d){return bolehBuka(d.level)&&d.level===3&&!d.netlify});var m="";if(bd.length)m+="⚠️ <b>"+bd.length+" fail belum naik Drive:</b> "+bd.map(function(d){return esc(d.nama)}).join(", ")+"<br>";if(bn.length)m+="🌐 <b>"+bn.length+" fail L3 belum naik Netlify:</b> "+bn.map(function(d){return esc(d.nama)}).join(", ");$("amaranSync").innerHTML=m||"✅ <b>Semua sync cantik!</b>";var lp=docs.filter(function(d){return bolehBuka(d.level)&&d.luput&&hariLagi(d.luput)<=60}).sort(function(x,y){return x.luput<y.luput?-1:1});$("luputBox").style.display=lp.length?"block":"none";$("luputBox").innerHTML=lp.length?"<b>⏳ Hampir / Sudah Luput (60 hari)</b>"+lp.map(function(d){var h=hariLagi(d.luput);return '<div class="doc">'+esc(d.nama)+" — "+(h<0?'<b style="color:red">Dah luput '+(-h)+" hari</b>":"<b>"+h+" hari lagi</b>")+" <small>("+esc(d.luput)+")</small></div>"}).join(""):""}
+function render(){if(!cur)return;kiraStatistik();var q=$("cari").value.toLowerCase();var kat=$("filterKat").value;var lvl=$("filterLevel").value;var syk=$("filterSyk").value;var list=docs.filter(function(d){return bolehBuka(d.level)&&(d.nama+" "+d.kat+" "+(d.fnama||"")+" "+(d.syarikat||"")).toLowerCase().indexOf(q)>=0&&(!kat||d.kat===kat)&&(!syk||d.syarikat===syk)&&(!lvl||d.level==lvl)});var itemFn=function(d){var sd=d.drive?"✅ Drive":(d.level===1?"🔒 Jangan Naik":"⏰ Belum Drive");var sn=d.netlify?"✅ Netlify":(d.level!==3?"🔒 Tak Perlu":"⏰ Belum Netlify");var bt="";if(cur.level<3){if(!d.drive&&d.level!==1)bt+='<button class="blue sm" onclick="markSync('+d.id+',\'drive\')">⬆️ Tanda Drive</button>';if(!d.netlify&&d.level===3)bt+='<button class="blue sm" onclick="markSync('+d.id+',\'netlify\')">⬆️ Tanda Netlify</button>';if(cur.level===1||d.level===2)bt+='<button class="blue sm" onclick="ubahTag('+d.id+')">✏️ Ubah Tag</button>';if(cur.level===1||d.level===2)bt+='<button class="red sm" onclick="padam('+d.id+')">🗑 Padam</button>'}var lk=d.link&&selamatLink(d.link)?'<a href="'+esc(d.link)+'" target="_blank" rel="noopener noreferrer">🔗 Buka dokumen</a><br>':"";return '<div class="doc"><b>📄 '+esc(d.nama)+'</b> <span class="tag lv'+d.level+'">Level '+d.level+'</span><br><small>📁 '+esc(d.syarikat||"-")+" / "+esc(d.kat)+" / L"+d.level+" • "+esc(d.tahun)+(d.luput?" • Luput: "+esc(d.luput):"")+"</small><br>"+lk+'<small>💾 HP ✅ | ☁️ '+sd+" | 🌐 "+sn+"</small><br>"+bt+'<button class="blue sm" onclick="bacaPdf('+d.id+')">👀 Lihat Fail</button></div>'};var h=kumpul(list,itemFn);var kunci=docs.filter(function(d){return !bolehBuka(d.level)}).length;if(kunci&&!q)h+='<div class="doc" style="opacity:.7">🔒 '+kunci+" dokumen lain memerlukan level akses yang lebih tinggi.</div>";$("list").innerHTML=h||"<p>Tiada dokumen.</p>";paparQueue()}
+function markSync(id,j){var d=docs.find(function(x){return x.id===id});if(!d)return;d[j]=true;simpanData();render();toast("✅ "+d.nama+" ditanda naik "+j.toUpperCase())}
+function tambahDoc(){if(cur.level===3)return alert("Level 3 tak boleh tambah dokumen");var nama=$("namaDoc").value.trim();var level=parseInt($("levelDoc").value);var v=$("versiSimpan").value;var link=$("linkDoc").value.trim();if(!nama)return alert("Isi Nama Dokumen");if(level<cur.level)return alert("⛔ Level tidak dibenarkan");if(level===1&&v!=="HP")return alert("⛔ Level 1 hanya HP saja!");if(level===2&&v==="NETLIFY")return alert("⛔ Level 2 tak boleh Netlify!");if(link&&!selamatLink(link))return alert("Pautan mesti bermula dengan https://");if(link&&v==="HP")return alert("Pilih Drive atau Netlify jika ada pautan.");if(editId){var e=docs.find(function(x){return x.id===editId});if(e){e.nama=nama;e.kat=$("katDoc").value;e.tahun=$("tahunDoc").value.trim()||String(new Date().getFullYear());e.luput=$("luputDoc").value;e.level=level;e.link=link;e.syarikat=$("sykDoc").value;if(v==="DRIVE")e.drive=true;if(v==="NETLIFY")e.netlify=true;simpanData();batalEdit();render();$("hasil").innerHTML='<b style="color:green">✅ Tag dikemas kini: '+esc(nama)+' - Level '+level+'</b>';return}}docs.unshift({id:Date.now(),nama:nama,kat:$("katDoc").value,tahun:$("tahunDoc").value.trim()||String(new Date().getFullYear()),luput:$("luputDoc").value,level:level,hp:true,drive:v==="DRIVE",netlify:v==="NETLIFY",link:link,syarikat:$("sykDoc").value,dibuat:hariIni(),fkey:pend?pend.key:"",fnama:pend?pend.nama:""});if(pend){buangQueue(pend.key);pend=null;$("pendInfo").textContent=""}simpanData();render();$("hasil").innerHTML='<b style="color:green">✅ Disimpan: '+esc(nama)+" - Level "+level+" - "+esc(v)+"</b>";$("namaDoc").value="";$("linkDoc").value=""}
+var pend=null;function qKey(){return "q_"+cur.key}function getQ(){return load(qKey())||[]}function buangQueue(k){store(qKey(),getQ().filter(function(x){return x.key!==k}))}function saiz(b){return b>1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB"}
+function imbas(inp){var fs=Array.from(inp.files||[]);var q=getQ();var baru=0,sudah=0;var simpan=$("simpanSalinan").checked;var tasks=[];fs.forEach(function(f){var key=f.name+"|"+f.size+"|"+f.lastModified;if(simpan)tasks.push(idbPut(key,f).catch(function(){}));if(docs.some(function(d){return d.fkey===key})||q.some(function(x){return x.key===key})){sudah++;return}q.push({key:key,nama:f.name,size:f.size});baru++});store(qKey(),q);inp.value="";Promise.all(tasks).then(function(){$("imbasHasil").innerHTML="Diimbas "+fs.length+" fail: <b>"+baru+" belum ditag</b>, "+sudah+" sudah ditag atau sudah dalam senarai."+(simpan?" Salinan disimpan dalam aplikasi.":"")});paparQueue()}
+function paparQueue(){if(!cur||cur.level===3){$("tagAlert").style.display="none";return}var q=getQ();$("tagAlert").style.display=q.length?"block":"none";$("tagAlert").innerHTML=q.length?"⚠️ <b>"+q.length+" fail belum ditag</b>. Tag dulu supaya boleh dicari semula. ":"";$("queueList").innerHTML=q.length?q.map(function(x,i){return '<div class="doc">📄 '+esc(x.nama)+' <small>('+saiz(x.size)+')</small><br><button class="orange sm" onclick="tagFail('+i+')">🏷 Tag</button><button class="red sm" onclick="abaikan('+i+')">Abaikan</button></div>'}).join(""):"<small>Tiada fail menunggu tag.</small>"}
+function tagFail(i){var x=getQ()[i];if(!x)return;pend=x;editId=null;$("namaDoc").value=x.nama.replace(/\.[^.]+$/,"");$("pendInfo").textContent="🏷 Menanda fail: "+x.nama;$("uploadBox").scrollIntoView({behavior:"smooth"})}
+function abaikan(i){var q=getQ();var x=q[i];if(x)idbDel(x.key).catch(function(){});q.splice(i,1);store(qKey(),q);paparQueue()}
+var editId=null;function ubahTag(id){var d=docs.find(function(x){return x.id===id});if(!d)return;editId=id;pend=null;$("pendInfo").textContent="✏️ Mengubah tag: "+d.nama;$("namaDoc").value=d.nama;$("katDoc").value=d.kat;$("sykDoc").value=d.syarikat||sykList[0];$("levelDoc").value=String(d.level);$("tahunDoc").value=d.tahun||"";$("luputDoc").value=d.luput||"";$("versiSimpan").value=d.netlify?"NETLIFY":d.drive?"DRIVE":"HP";$("linkDoc").value=d.link||"";$("uploadBox").scrollIntoView({behavior:"smooth"})}
+function batalEdit(){editId=null;pend=null;$("pendInfo").textContent="";$("namaDoc").value="";$("linkDoc").value="";$("tahunDoc").value="";$("luputDoc").value=""}
+var katEdit=null;function ubahKat(i){if(katEdit===i){katEdit=null;$("kategoriBaru").value="";$("katInfo").textContent="Ubah nama dibatalkan.";return}katEdit=i;$("kategoriBaru").value=kategoriList[i];$("katInfo").textContent="✏️ Mengubah nama: "+kategoriList[i]+". Taip nama baru, kemudian tekan + Tambah."}
+var sykList=load("syk")||["Hasil Era Holding Sdn Bhd","Hasil Julang Saba Sdn Bhd","Era Amazing Travel & Tours"];
+function renderSyk(){var o=sykList.map(function(s){return "<option>"+esc(s)+"</option>"}).join("");$("sykDoc").innerHTML=o;$("filterSyk").innerHTML='<option value="">Semua Syarikat</option>'+o}
+function tambahSyk(){var v=$("sykBaru").value.trim();if(!v)return alert("Isi nama syarikat");if(sykList.indexOf(v)>=0)return alert("Dah ada");sykList.push(v);store("syk",sykList);$("sykBaru").value="";renderSyk()}
+function hariIni(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function umur(d){var t=d.dibuat?new Date(d.dibuat+"T00:00:00"):(d.id>1e12?new Date(d.id):new Date());var a=new Date();a.setHours(0,0,0,0);return Math.max(0,Math.floor((a-t)/864e5))}
+function kumpul(list,fn){var G=[["🆕 Minggu ini (0–7 hari)",0,7,true],["🕑 1–2 minggu lalu (8–14 hari)",8,14,true],["📆 2 minggu – 2 bulan (15–60 hari)",15,60,false],["🗄 Lebih 2 bulan",61,99999,false]];var q=$("cari").value.trim();var h="";G.forEach(function(g){var l=list.filter(function(d){var u=umur(d);return u>=g[1]&&u<=g[2]}).sort(function(a,b){return umur(a)-umur(b)});if(l.length){h+='<details'+(g[3]||q?' open':'')+'><summary style="cursor:pointer;font-weight:bold;padding:8px 0">'+g[0]+' ('+l.length+')</summary>'+l.map(fn).join("")+'</details>'}});return h}
+window.alert=function(m){toast(m)};function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(window._tt);window._tt=setTimeout(function(){t.style.display="none"},3500)}
+var padamP=null;function padam(id){var d=docs.find(function(x){return x.id===id});if(!d)return;if(padamP!==id){padamP=id;toast("Tekan Padam sekali lagi untuk sahkan: "+d.nama);setTimeout(function(){padamP=null},4000);return}idbDel(d.fkey||("id"+d.id)).catch(function(){});docs=docs.filter(function(x){return x.id!==id});padamP=null;simpanData();render()}
+var pdfId=null,currentObjectUrl=null;function bacaPdf(id){pdfId=id;var d=docs.find(function(x){return x.id===id});if(!d)return;var pilih=function(){$("fPdf").value="";$("fPdf").click()};idbGet(d.fkey||("id"+d.id)).then(function(b){if(b)tunjukPdf(b,d.nama);else pilih()}).catch(pilih)}
+function tutupPdf(){$("pdfView").style.display="none";$("pdfPages").innerHTML=""}
+async function paparPdf(inp){var f=inp.files&&inp.files[0];if(!f)return;var d=docs.find(function(x){return x.id===pdfId});if(d){var sama=!d.fkey||d.fkey===f.name+"|"+f.size+"|"+f.lastModified;if(sama){try{await idbPut(d.fkey||("id"+d.id),f);toast("Salinan disimpan. Lepas ini fail ini terbuka terus.")}catch(e){}}else{toast("Perhatian: fail ini tidak sama dengan fail yang ditag, jadi tidak disimpan.")}}tunjukPdf(f,d?d.nama:f.name)}
+/* === FIX JPG === */
+async function tunjukPdf(f,title){
+  $("pdfTitle").textContent=title;$("pdfPages").innerHTML="";$("pdfView").style.display="block";
+  var nama=f.name||title||"";var isImg=/\.(jpg|jpeg|png|webp|gif)$/i.test(nama)||/^image\//.test(f.type||"");
+  if(isImg){var url=URL.createObjectURL(f);$("pdfPages").innerHTML='<img src="'+url+'" style="width:100%;max-width:900px;display:block;margin:8px auto;background:#fff" /><p style="padding:12px;color:#fff;text-align:center">Tekan lama gambar untuk Save / Share / Print</p>';return}
+  if(!/\.pdf$/i.test(nama)&&f.type!=="application/pdf"){$("pdfPages").innerHTML='<p style="padding:12px;color:#fff">Fail ini bukan PDF atau gambar.</p>';return}
+  try{if(!window.pdfjsLib)throw new Error("pemapar PDF tidak dapat dimuat");pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";var pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(var i=1;i<=pdf.numPages;i++){var pg=await pdf.getPage(i);var w=Math.min(window.innerWidth-16,900);var v0=pg.getViewport({scale:1});var vp=pg.getViewport({scale:w/v0.width*Math.min(window.devicePixelRatio||1,2)});var c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;c.style.cssText="width:"+w+"px;display:block;margin:8px auto;background:#fff";$("pdfPages").appendChild(c);await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise}}catch(e){$("pdfPages").innerHTML='<p style="padding:12px;color:#fff">Tak dapat paparkan PDF ini ('+esc(e&&e.message||e)+').</p>'}
+}
+function idb(){return new Promise(function(res,rej){var r=indexedDB.open("hefiles",1);r.onupgradeneeded=function(){r.result.createObjectStore("f")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function idbPut(k,v){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction("f","readwrite");t.objectStore("f").put(v,k);t.oncomplete=function(){res()};t.onerror=function(){rej(t.error)}})})}
+function idbGet(k){return idb().then(function(db){return new Promise(function(res,rej){var r=db.transaction("f","readonly").objectStore("f").get(k);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})})}
+function idbDel(k){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction("f","readwrite");t.objectStore("f").delete(k);t.oncomplete=function(){res()};t.onerror=function(){rej(t.error)}})})}
+modeLogin();
+</script></body></html>
